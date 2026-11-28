@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>النشمي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --red:#ce1126; --green:#007a3d; --gold:#f2c14e; --ink:#1a0f0a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#120a06; overflow:hidden; font-family:Cairo,Tahoma,sans-serif; color:#fff; touch-action:none; user-select:none; -webkit-user-select:none; }
+  body { display:flex; align-items:center; justify-content:center; }
+  #wrap { position:relative; width:640px; height:352px; font-size:10px; box-shadow:0 0 40px #000; }
+  canvas { position:absolute; inset:0; display:block; width:100%; height:100%; image-rendering:pixelated; image-rendering:crisp-edges; }
+  #bg { background:#000; }   /* layer order: #bg (scenery + balloon) → #info (card) → #game (tiles, player, enemies) */
+
+  #hud { position:absolute; inset:0 0 auto 0; display:flex; justify-content:space-between; align-items:center; padding:.6em 1.2em; pointer-events:none;
+         font-family:Cairo,Tahoma,sans-serif; font-weight:800; font-size:1.45em; text-shadow:0 .12em 0 #000, 0 0 .3em #000; gap:.8em; }
+  #hud .box { display:flex; flex-direction:column; align-items:center; line-height:1.1; }
+  #hud .lbl { font-size:.62em; color:var(--gold); }
+  #hud .low .val { color:#ff6a5a; animation:blink .5s steps(2) infinite; }
+  #hud .coinico { display:inline-block; width:1em; height:1em; background:url(assets/coin.png) 0 0/600% 100%; image-rendering:pixelated; vertical-align:-.15em; margin-inline-start:.25em; }
+  @keyframes blink { 50% { opacity:.35 } }
+
+  .overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; }
+  .overlay.show { display:flex; }
+  .overlay.dark { background:#0b0604; }
+  .overlay.dim { background:#0007; }
+  .title-bg { position:absolute; inset:0; background:url(assets/bg_petra.webp) center/cover; image-rendering:pixelated; filter:brightness(.55) saturate(1.1); }
+  .title-bg.petra { filter:brightness(.45); }
+  .title-box, .card { position:relative; padding:1.6em 2.4em; }
+  h1 { font-family:Lalezar,Cairo,sans-serif; font-weight:400; font-size:5.6em; margin:0; line-height:1; color:#fff;
+       text-shadow:.04em .04em 0 var(--red), .08em .08em 0 #000; letter-spacing:.02em; }
+  h2 { font-family:Lalezar,Cairo,sans-serif; font-weight:400; font-size:4.4em; margin:.1em 0; text-shadow:.05em .05em 0 #000; }
+  .sub { font-size:1.7em; margin:.1em 0 .4em; color:var(--gold); font-weight:800; text-shadow:0 .1em 0 #000; }
+  .card .lv { font-size:1.8em; color:var(--gold); font-weight:800; }
+  .card .en { font-size:1.5em; opacity:.7; letter-spacing:.15em; direction:ltr; }
+  .card p { font-size:1.6em; margin:.4em 0; }
+  .card .tip { color:#9fe7ff; }
+  .card.win p { text-shadow:0 .1em 0 #000; }
+  .big-num { font-weight:800; color:var(--gold); font-size:2.2em !important; }
+  .lives { font-size:2.2em; margin-top:.6em; font-weight:800; direction:ltr; }
+  .lifeicon { height:1.4em; width:1.1em; object-fit:cover; object-position:0 0; image-rendering:pixelated; vertical-align:middle; }
+  button { font-family:Cairo,Tahoma,sans-serif; cursor:pointer; }
+  button.big { font-size:2.2em; font-weight:800; padding:.25em 1.4em; border:.12em solid #000; border-radius:.3em; color:#fff;
+               background:linear-gradient(var(--red),#9c0b1c); box-shadow:0 .18em 0 #000; margin:.4em 0; }
+  button.big:hover { filter:brightness(1.15); }
+  button.big:active { transform:translateY(.12em); box-shadow:0 .06em 0 #000; }
+  .levels { display:flex; gap:.4em; justify-content:center; flex-wrap:wrap; margin:.5em 0; max-width:62em; }
+  .lvl { display:flex; flex-direction:column; align-items:center; min-width:5.8em; padding:.35em .5em; font-size:1.25em; color:#fff; font-weight:800;
+         background:#0009; border:.1em solid var(--gold); border-radius:.3em; }
+  .lvl b { font-size:1.4em; color:var(--gold); line-height:1; }
+  .lvl span { font-size:.8em; white-space:nowrap; }
+  .lvl:disabled { opacity:.35; border-color:#777; cursor:default; }
+  .lvl:not(:disabled):hover { background:var(--green); }
+  .help { font-size:1.25em; margin:.3em 0; text-shadow:0 .1em 0 #000; }
+  .help.small { color:#ffe6a8; }
+
+  #info { position:absolute; width:25em; padding:.35em .8em .45em; pointer-events:none; text-align:center; opacity:0; transition:opacity .4s;
+          background:linear-gradient(#f8ebc4,#ecd69c); color:#3a2410; border:.2em solid #6b4520; border-radius:.5em;
+          box-shadow:0 .3em 0 #0005; font-family:Cairo,Tahoma,sans-serif; line-height:1.35; }
+  #info.show { opacity:.92; }
+  #info b { display:block; font-size:1.3em; font-weight:800; color:#7a1a10; }
+  #info p { margin:.1em 0 0; font-size:1.05em; font-weight:600; }
+  #corner { position:absolute; top:3.6em; left:.8em; display:flex; gap:.4em; direction:ltr; z-index:6; }
+  #corner button { font-size:1.6em; background:#0006; border:none; border-radius:.3em; padding:.1em .35em; color:#fff; }
+  #corner button.on { background:#007a3dcc; }
+  #cam { position:absolute; left:.8em; bottom:.8em; width:13em; height:9.75em; display:none; border:.2em solid #f2c14e; border-radius:.5em; overflow:hidden; background:#000; box-shadow:0 .2em .6em #000a; z-index:5; }
+  #cam.show { display:block; }
+  #cam video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); opacity:.85; }
+  #cam-label { position:absolute; inset:auto 0 0 0; text-align:center; font:800 1.4em Cairo,Tahoma,sans-serif; background:#000a; padding:.1em 0; direction:rtl; }
+  #touch { display:none; }
+  @media (pointer:coarse) {
+    #touch { display:block; position:absolute; inset:auto 0 0 0; height:40%; pointer-events:none; direction:ltr; }
+    #touch .pad { position:absolute; bottom:1em; display:flex; gap:1em; pointer-events:auto; }
+    #touch .l { left:1em; } #touch .r { right:1em; }
+    #touch button { width:6.2em; height:6.2em; border-radius:50%; border:.2em solid #fff8; background:#0005; color:#fff; font-size:1.3em; font-weight:800; touch-action:none; }
+    #touch button.on { background:#fff4; }
+    #touch button.jump { background:#ce112677; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="bg" width="640" height="352"></canvas>
+  <div id="info"></div>
+  <canvas id="game" width="640" height="352"></canvas>
+  <div id="hud" style="display:none">
+    <div class="box"><span class="lbl" data-i18n="hudScore">النقاط</span><span class="val" id="h-score">000000</span></div>
+    <div class="box"><span class="lbl" data-i18n="hudCoins">دينار</span><span class="val"><span id="h-coins">0</span><i class="coinico"></i></span></div>
+    <div class="box"><span class="lbl" data-i18n="hudPlace">المكان</span><span class="val" id="h-level"></span></div>
+    <div class="box"><span class="lbl" data-i18n="hudTime">الوقت</span><span class="val" id="h-time">300</span></div>
+    <div class="box"><span class="lbl" data-i18n="hudLives">الأرواح</span><span class="val" id="h-lives">3</span></div>
+  </div>
+  <div id="corner"><button id="langbtn" data-i18n-title="ttLang" title="English">EN</button><button id="mute" data-i18n-title="ttMute" title="الصوت (M)">🔊</button><button id="pausebtn" data-i18n-title="ttPause" title="إيقاف (P)">⏸</button><button id="cambtn" data-i18n-title="ttCam" title="تحكم بالكاميرا: 👉 مشي · ✋ نط">📷</button></div>
+  <div id="cam"><video id="cam-video" playsinline muted></video><span id="cam-label">📷</span></div>
+  <div id="screen" class="overlay"></div>
+  <div id="touch">
+    <div class="pad l"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+    <div class="pad r"><button data-k="roll" data-i18n="tRoll">تدحرج</button><button data-k="down">⬇</button><button data-k="run" data-i18n="tRun">ركض/ضرب</button><button data-k="jump" class="jump" data-i18n="tJump">قفز</button></div>
+  </div>
+</div>
+<script src="game.min.js"></script>
+</body>
+</html>
